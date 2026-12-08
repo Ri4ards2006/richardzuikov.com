@@ -1,18 +1,28 @@
 import { useEffect, useState, useCallback } from 'react';
 import { translations } from '../lib/translations';
 
-export function useLanguage() {
-  const [language, setLanguage] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('language');
-      if (saved === 'de' || saved === 'en') return saved;
-      return 'de';
-    }
+const readSavedLanguage = () => {
+  try {
+    const saved = localStorage.getItem('language');
+    return saved === 'de' || saved === 'en' ? saved : 'de';
+  } catch {
     return 'de';
-  });
+  }
+};
+
+const writeSavedLanguage = (lang) => {
+  try {
+    localStorage.setItem('language', lang);
+  } catch {
+    // Ignore storage failures in restricted browsing contexts.
+  }
+};
+
+export function useLanguage() {
+  const [language, setLanguage] = useState(() => (typeof window !== 'undefined' ? readSavedLanguage() : 'de'));
 
   useEffect(() => {
-    localStorage.setItem('language', language);
+    writeSavedLanguage(language);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = language;
     }
@@ -21,8 +31,7 @@ export function useLanguage() {
   // Synchronize state across different hook instances and browser storage
   useEffect(() => {
     const handleLanguageChange = () => {
-      const saved = localStorage.getItem('language') || 'de';
-      setLanguage(saved);
+      setLanguage(readSavedLanguage());
     };
     window.addEventListener('storage', handleLanguageChange);
     window.addEventListener('language-change', handleLanguageChange);
@@ -36,7 +45,7 @@ export function useLanguage() {
   const toggleLanguage = useCallback(() => {
     const nextLanguage = language === 'de' ? 'en' : 'de';
     setLanguage(nextLanguage);
-    localStorage.setItem('language', nextLanguage);
+    writeSavedLanguage(nextLanguage);
     window.dispatchEvent(new Event('language-change'));
   }, [language]);
 

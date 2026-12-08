@@ -1,32 +1,40 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 
-export function useTheme() {
-  const [theme, setTheme] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('theme');
-      if (saved) return saved;
-      // Default to dark mode since it's a developer portfolio
-      return 'dark';
-    }
+const readSavedTheme = () => {
+  try {
+    const saved = localStorage.getItem('theme');
+    return saved === 'dark' || saved === 'light' ? saved : 'dark';
+  } catch {
     return 'dark';
-  });
+  }
+};
+
+const writeSavedTheme = (nextTheme) => {
+  try {
+    localStorage.setItem('theme', nextTheme);
+  } catch {
+    // Ignore storage failures in restricted browsing contexts.
+  }
+};
+
+export function useTheme() {
+  const [theme, setTheme] = useState(() => (typeof window !== 'undefined' ? readSavedTheme() : 'dark'));
 
   useLayoutEffect(() => {
     const root = window.document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
+      writeSavedTheme('dark');
     } else {
       root.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+      writeSavedTheme('light');
     }
   }, [theme]);
 
   // Synchronize state across different instances of the hook
   useEffect(() => {
     const handleThemeChange = () => {
-      const saved = localStorage.getItem('theme') || 'dark';
-      setTheme(saved);
+      setTheme(readSavedTheme());
     };
     window.addEventListener('storage', handleThemeChange);
     window.addEventListener('theme-change', handleThemeChange);
@@ -40,7 +48,7 @@ export function useTheme() {
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
-    localStorage.setItem('theme', nextTheme);
+    writeSavedTheme(nextTheme);
     window.dispatchEvent(new Event('theme-change'));
   };
 

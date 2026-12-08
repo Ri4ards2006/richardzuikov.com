@@ -35,14 +35,27 @@ export function seededPoints(count, material) {
   return points;
 }
 
+const TEXTURE_KEYS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'aoMap',
+  'bumpMap',
+  'alphaMap',
+  'matcap',
+];
+
 // Frees the geometries, materials and material maps of a subtree.
 export function disposeObject(root) {
   root.traverse((object) => {
     object.geometry?.dispose();
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     materials.forEach((material) => {
-      material?.map?.dispose();
-      material?.dispose();
+      if (!material) return;
+      TEXTURE_KEYS.forEach((key) => material[key]?.dispose());
+      material.dispose();
     });
   });
 }

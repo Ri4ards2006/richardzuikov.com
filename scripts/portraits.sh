@@ -3,13 +3,18 @@
 set -euo pipefail
 shopt -s nullglob
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="${PORTRAITS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 OUT="$ROOT/src/assets/portraits"
 RAW="$OUT/raw"
 IDS=(about work stack career contact)
 
+if [ ! -d "$RAW" ]; then
+  echo "error: raw portraits directory not found: $RAW" >&2
+  exit 1
+fi
+
 for tool in rembg magick; do
-  if ! command -v "$tool" >/dev/null; then
+  if ! command -v "$tool" >/dev/null 2>&1; then
     echo "error: $tool not found, see $RAW/README.md" >&2
     exit 1
   fi
@@ -19,7 +24,12 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 for id in "${IDS[@]}"; do
-  files=("$RAW/$id".*)
+  files=()
+  for candidate in "$RAW/$id".*; do
+    if [ -f "$candidate" ]; then
+      files+=("$candidate")
+    fi
+  done
   if [ "${#files[@]}" -eq 0 ]; then
     echo "$id: no photo, keeping silhouette fallback"
     continue
