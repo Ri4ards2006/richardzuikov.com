@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check shell script syntax
+        run: bash -n scripts/portraits.sh
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify README pair, language switchers, and relative links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          root = pathlib.Path('.').resolve()
+          en = root / 'README.md'
+          zh = root / 'README.zh-CN.md'
+
+          errors = []
+          for path in (en, zh):
+              if not path.is_file():
+                  errors.append(f'Missing required file: {path.name}')
+
+          if not errors:
+              en_text = en.read_text(encoding='utf-8')
+              zh_text = zh.read_text(encoding='utf-8')
+              if 'English | [简体中文](README.zh-CN.md)' not in en_text:
+                  errors.append('README.md missing zh-CN language switcher')
+              if '[English](README.md) | 简体中文' not in zh_text:
+                  errors.append('README.zh-CN.md missing EN language switcher')
+
+              link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+              for doc in (en, zh):
+                  text = doc.read_text(encoding='utf-8')
+                  for target in link_re.findall(text):
+                      target = target.strip()
+                      if target.startswith(('http://', 'https://', 'mailto:', '#')):
+                          continue
+                      clean = target.split('#', 1)[0].split('?', 1)[0]
+                      if not clean:
+                          continue
+                      resolved = (doc.parent / clean).resolve()
+                      if not resolved.exists():
+                          errors.append(f'{doc.name}: broken relative link -> {target}')
+
+          if errors:
+              for err in errors:
+                  print(f'ERROR: {err}', file=sys.stderr)
+              sys.exit(1)
+
+          print('Docs verification passed.')
+          PY
